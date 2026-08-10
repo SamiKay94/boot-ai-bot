@@ -29,7 +29,7 @@ def main():
 
     for _ in range(20):
         response = client.chat.completions.create(
-            model="~deepseek/deepseek-v4-flash-latest",
+            model="openrouter/free",
             messages=messages,
             tools=available_functions,
         )
