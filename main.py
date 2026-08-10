@@ -1,7 +1,13 @@
+import argparse
 import os
+import sys
+
 from dotenv import load_dotenv
 from openai import OpenAI
-import argparse
+
+from functions.call_function import available_functions, call_function
+from prompts import system_prompt
+
 
 def main():
     load_dotenv()
@@ -14,32 +20,47 @@ def main():
     if api_key is None:
         raise RuntimeError("No Openrouter API KEY found")
 
-    client = OpenAI(
-        base_url="https://openrouter.ai/api/v1",
-        api_key=api_key
-    )
+    client = OpenAI(base_url="https://openrouter.ai/api/v1", api_key=api_key)
 
     messages = [
-        {
-            "role": "user",
-            "content": args.user_prompt
-        }
+        {"role": "system", "content": system_prompt},
+        {"role": "user", "content": args.user_prompt},
     ]
 
-    response = client.chat.completions.create(
-        model = "openrouter/free",
-        messages = messages,
-    )
+    for _ in range(20):
+        response = client.chat.completions.create(
+            model="~deepseek/deepseek-v4-flash-latest",
+            messages=messages,
+            tools=available_functions,
+        )
 
-    usage = response.usage
-    if args.verbose:
-        print(f"User prompt: {args.user_prompt}")
-        if usage is not None:
-            print(f"Prompt tokens: {usage.prompt_tokens}")
-            print(f"Response tokens: {usage.completion_tokens}")
+        usage = response.usage
+        if args.verbose:
+            print(f"User prompt: {args.user_prompt}")
+            if usage is not None:
+                print(f"Prompt tokens: {usage.prompt_tokens}")
+                print(f"Response tokens: {usage.completion_tokens}")
 
-    print("Response:")
-    print(response.choices[0].message.content)
+        message = response.choices[0].message
+        messages.append(message)
+
+        if message.tool_calls:
+            for tool_call in message.tool_calls:
+                result_message = call_function(tool_call, args.verbose)
+                if not result_message.get("content"):
+                    raise RuntimeError("Function call returned no content")
+                if args.verbose:
+                    print(f"-> {result_message['content']}")
+                messages.append(result_message)
+            continue
+
+        print("Response:")
+        print(message.content)
+        break
+    else:
+        sys.exit(1)
+
+
 
 
 

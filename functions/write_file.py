@@ -14,7 +14,9 @@ def write_file(working_directory: str, file_path: str, content: str) -> str:
         if os.path.isdir(target_file):
             return f'Error: Cannot write to "{file_path}" as it is a directory'
 
-        os.makedirs(file_path, exist_ok=True)
+        parent_dir = os.path.dirname(target_file)
+        if parent_dir:
+            os.makedirs(parent_dir, exist_ok=True)
 
         with open(target_file, "w") as f:
             f.write(content)
@@ -23,3 +25,25 @@ def write_file(working_directory: str, file_path: str, content: str) -> str:
 
     except:
         return "Error: something went wrong"
+
+schema_write_file = {
+    "type": "function",
+    "function": {
+        "name": "write_file",
+        "description": "Writes text content to a specified file path relative to the working directory, creating directories as needed",
+        "parameters": {
+            "type": "object",
+            "properties": {
+                "file_path": {
+                    "type": "string",
+                    "description": "Path to the file to write to, relative to the working directory",
+                },
+                "content": {
+                    "type": "string",
+                    "description": "Text content to write into the file",
+                },
+            },
+            "required": ["file_path", "content"],
+        },
+    },
+}
